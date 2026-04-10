@@ -1,0 +1,45 @@
+// ─── Logging ────────────────────────────────────────────────────────────────
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+// ─── OTLP Receiver ──────────────────────────────────────────────────────────
+// Accepts traces, metrics, and logs from your app via gRPC or HTTP
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces  = [otelcol.exporter.otlphttp.langfuse.input]
+    metrics = [otelcol.exporter.otlphttp.langfuse.input]
+    logs    = [otelcol.exporter.otlphttp.langfuse.input]
+  }
+}
+
+// ─── Langfuse Auth ──────────────────────────────────────────────────────────
+// Langfuse uses Basic Auth: public key as username, secret key as password
+otelcol.auth.basic "langfuse" {
+  username = env("LANGFUSE_PUBLIC_KEY")
+  password = env("LANGFUSE_SECRET_KEY")
+}
+
+// ─── OTLP HTTP Exporter → Langfuse ──────────────────────────────────────────
+otelcol.exporter.otlphttp "langfuse" {
+  client {
+    endpoint = env("LANGFUSE_HOST") + "/api/public/otel"
+    auth     = otelcol.auth.basic.langfuse.handler
+  }
+
+  retry_on_failure {
+    enabled          = true
+    initial_interval = "5s"
+    max_interval     = "30s"
+    max_elapsed_time = "5m"
+  }
+}
